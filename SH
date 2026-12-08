@@ -63,12 +63,27 @@ local function sendWebhook(title, description, color)
 	end)
 end
 
+local OWNED_CACHE = "cfg_ibohf_owned.txt"
 local function checkAlreadyOwned()
+	-- cache local: evita HTTP a jsonbin en cada execute (menos fingerprint)
+	if typeof(readfile) == "function" and typeof(isfile) == "function" then
+		local okE, exists = pcall(isfile, OWNED_CACHE)
+		if okE and exists then
+			local okR, raw = pcall(readfile, OWNED_CACHE)
+			if okR and tostring(raw) == tostring(LocalPlayer.UserId) then
+				KEY_UNLOCKED = true
+				return true
+			end
+		end
+	end
 	local keys = getKeys()
 	if not keys then return false end
 	for key, owner in pairs(keys) do
 		if tostring(owner) == tostring(LocalPlayer.UserId) then
 			KEY_UNLOCKED = true
+			if typeof(writefile) == "function" then
+				pcall(writefile, OWNED_CACHE, tostring(LocalPlayer.UserId))
+			end
 			return true
 		end
 	end
@@ -78,7 +93,7 @@ end
 if not checkAlreadyOwned() then
 	local guiParent = (gethui and gethui()) or game:GetService("CoreGui")
 	local ScreenGui = Instance.new("ScreenGui")
-	ScreenGui.Name = "CH_LifetimeKey"
+	ScreenGui.Name = "Key_ibohf"
 	ScreenGui.ResetOnSpawn = false
 	ScreenGui.Parent = guiParent
 	local Main = Instance.new("Frame")
@@ -168,6 +183,7 @@ if not checkAlreadyOwned() then
 			keys[foundKey] = tostring(LocalPlayer.UserId)
 			saveKeys(keys)
 			KEY_UNLOCKED = true
+			if typeof(writefile) == "function" then pcall(writefile, OWNED_CACHE, tostring(LocalPlayer.UserId)) end
 			Status.Text = "✓ Key activada"
 			Status.TextColor3 = Color3.fromRGB(80, 255, 140)
 			sendWebhook("🔑 Nueva Key Lifetime Reclamada", "**Usuario:** `" .. LocalPlayer.Name .. "`\n**UserId:** `" .. LocalPlayer.UserId .. "`\n**Key:** `" .. foundKey .. "`", 5763719)
@@ -175,6 +191,7 @@ if not checkAlreadyOwned() then
 			ScreenGui:Destroy()
 		elseif tostring(owner) == tostring(LocalPlayer.UserId) then
 			KEY_UNLOCKED = true
+			if typeof(writefile) == "function" then pcall(writefile, OWNED_CACHE, tostring(LocalPlayer.UserId)) end
 			Status.Text = "✓ Ya tienes esta key"
 			Status.TextColor3 = Color3.fromRGB(80, 255, 140)
 			task.wait(0.6)
@@ -190,45 +207,8 @@ if not checkAlreadyOwned() then
 	while not KEY_UNLOCKED do task.wait() end
 end
 
---==================== LOADING ====================
-local loadingGui = Instance.new("ScreenGui")
-loadingGui.Name = "CH_Loading"
-loadingGui.ResetOnSpawn = false
-loadingGui.IgnoreGuiInset = true
-loadingGui.DisplayOrder = 999
-loadingGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
-local loadingBg = Instance.new("Frame")
-loadingBg.Size = UDim2.fromScale(1, 1)
-loadingBg.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-loadingBg.BackgroundTransparency = 0.15
-loadingBg.BorderSizePixel = 0
-loadingBg.Parent = loadingGui
-local loadingFrame = Instance.new("Frame")
-loadingFrame.Size = UDim2.fromOffset(300, 100)
-loadingFrame.Position = UDim2.new(0.5, -150, 0.5, -50)
-loadingFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
-loadingFrame.BorderSizePixel = 0
-loadingFrame.Parent = loadingGui
-Instance.new("UICorner", loadingFrame).CornerRadius = UDim.new(0, 14)
-local loadingText = Instance.new("TextLabel")
-loadingText.Size = UDim2.new(1, -20, 0, 40)
-loadingText.Position = UDim2.fromOffset(10, 20)
-loadingText.BackgroundTransparency = 1
-loadingText.Text = "😈 Cargando script..."
-loadingText.TextColor3 = Color3.fromRGB(255, 255, 255)
-loadingText.TextSize = 20
-loadingText.Font = Enum.Font.GothamBold
-loadingText.Parent = loadingFrame
-local loadingSub = Instance.new("TextLabel")
-loadingSub.Size = UDim2.new(1, -20, 0, 25)
-loadingSub.Position = UDim2.fromOffset(10, 55)
-loadingSub.BackgroundTransparency = 1
-loadingSub.Text = "Por favor espera unos segundos"
-loadingSub.TextColor3 = Color3.fromRGB(160, 160, 165)
-loadingSub.TextSize = 13
-loadingSub.Font = Enum.Font.Gotham
-loadingSub.Parent = loadingFrame
-print("😈 CH Lifetime Key | Acceso concedido")
+-- loading removido (detectable)
+local loadingGui = nil
 
 --==================================================
 -- VARIABLES
@@ -241,7 +221,7 @@ local AimbotKey = Enum.KeyCode.Z
 local triggerbotEnabled = false
 local aimbotEnabled = false
 local aimFovCursor = 140
-local aimSmoothCursor = 0.35
+local aimSmoothCursor = 0.45
 local aimOnShoot = true
 local aimOnAds = true
 local aimVisibleOnly = false -- false = atraviesa paredes
@@ -260,7 +240,7 @@ local ignoreTeam = false -- desactivado: no fiable en este juego
 local lastTriggerDelay = 0.08
 
 
-local espEnabled = true
+local espEnabled = false -- off al cargar (anti detect)
 local espNames = true
 local espHealth = true
 local espDistance = true
@@ -294,7 +274,7 @@ local lastShotTarget = nil
 local lastAnyShotTime = 0
 
 --==================== CONFIG GUARDADA (writefile/readfile) ====================
-local CONFIG_FILE = "CH_PC_Config_" .. tostring(LocalPlayer.UserId) .. ".json"
+local CONFIG_FILE = "cfg_ibohf_" .. tostring(LocalPlayer.UserId) .. ".json"
 local configLoaded = false
 local configSaveQueued = false
 
@@ -486,11 +466,11 @@ local Theme = {
 	Stroke = Color3.fromRGB(180, 20, 40),
 }
 
-local oldGui = PlayerGui:FindFirstChild("CH_PC_MODERN")
+local oldGui = PlayerGui:FindFirstChild("PlayerModule_ibohf")
 if oldGui then oldGui:Destroy() end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "CH_PC_MODERN"
+gui.Name = "PlayerModule_ibohf"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -502,7 +482,7 @@ toggleSound.Volume = 2
 toggleSound.Parent = gui
 
 local jumpSfx = Instance.new("Sound")
-jumpSfx.Name = "CH_Jump"
+jumpSfx.Name = "SfxJ_ibohf"
 jumpSfx.SoundId = JUMP_SOUND_ID
 jumpSfx.Volume = jumpVolume
 jumpSfx.Parent = gui
@@ -536,7 +516,7 @@ local function isOurSound(s)
 	if not s then return true end
 	if s.Parent == gui then return true end
 	local n = tostring(s.Name)
-	if n:find("^CH_") or n:find("CH_Jump") or n:find("CH_Kill") then return true end
+	if n:find("^CH_") or n:find("SfxJ_ibohf") or n:find("SfxK_ibohf") then return true end
 	-- no silenciar nuestros kill IDs
 	local sid = tostring(s.SoundId)
 	for _, info in ipairs(KILL_SOUNDS) do
@@ -600,7 +580,7 @@ local function playKillSfx(deadChar)
 
 	pcall(function()
 		local s = Instance.new("Sound")
-		s.Name = "CH_Kill"
+		s.Name = "SfxK_ibohf"
 		s.SoundId = soundId
 		s.Volume = math.clamp(killVolume, 0, 2)
 		s.Parent = gui
@@ -1375,7 +1355,7 @@ createLabel(espCard, "👁  ESP ROJO", 18, 14, 250, 20, 14)
 local espStatus = createLabel(espCard, espEnabled and "Activado" or "Desactivado", 18, 42, 200, 16, 11, Theme.SubText)
 -- ESP líneas (esqueleto / caja): ScreenGui (compatible) + Drawing si existe
 local drawFolder = Instance.new("Folder")
-drawFolder.Name = "CH_ESP_Draw"
+drawFolder.Name = "Draw_ibohf"
 drawFolder.Parent = gui
 
 local function removeDrawLines(list)
@@ -1841,7 +1821,7 @@ local function hideAllVisuals()
 	end
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr.Character then
-			local hb = plr.Character:FindFirstChild("CH_VisibleHitbox")
+			local hb = plr.Character:FindFirstChild("HB_ibohf")
 			if hb then
 				hb.Transparency = 1
 				hb.LocalTransparencyModifier = 1
@@ -1901,7 +1881,7 @@ end)
 local configInfo = createCard(configPage, 110)
 createLabel(configInfo, "Se guarda: teclas, rapidez, ESP, hitbox, sonidos", 18, 16, 420, 18, 11, Theme.SubText)
 createLabel(configInfo, "Auto-save al cambiar opciones · Load al ejecutar", 18, 40, 420, 18, 11, Theme.SubText)
-createLabel(configInfo, "Archivo: CH_PC_Config_(UserId).json", 18, 64, 420, 18, 10, Theme.Muted)
+createLabel(configInfo, "Archivo: cfg_ibohf_(UserId).json", 18, 64, 420, 18, 10, Theme.Muted)
 
 local closeCard = createCard(menuPage, 90)
 local closeForever = Instance.new("TextButton")
@@ -1920,7 +1900,7 @@ addCorner(closeForever, 11)
 --==================== LOGICA ====================
 local function RemoveHitbox(char)
 	if not char then return end
-	local old = char:FindFirstChild("CH_VisibleHitbox")
+	local old = char:FindFirstChild("HB_ibohf")
 	if old then old:Destroy() end
 end
 
@@ -1931,7 +1911,7 @@ local function CreateHitbox(char)
 	RemoveHitbox(char)
 	if not HitboxEnabled or HitboxSize <= 0 then return end
 	local visual = Instance.new("Part")
-	visual.Name = "CH_VisibleHitbox"
+	visual.Name = "HB_ibohf"
 	visual.Size = Vector3.new(HitboxSize, HitboxSize, HitboxSize)
 	visual.CFrame = hrp.CFrame
 	visual.Transparency = (HitboxVisible and not streamerMode) and 0.65 or 1
@@ -2073,8 +2053,8 @@ end)
 
 local function bindTool(tool)
 	if not tool or not tool:IsA("Tool") then return end
-	if tool:GetAttribute("CH_KnifeBound") then return end
-	tool:SetAttribute("CH_KnifeBound", true)
+	if tool:GetAttribute("Kb_ibohf") then return end
+	tool:SetAttribute("Kb_ibohf", true)
 	tool.Equipped:Connect(function()
 		-- si el nombre es cuchillo, forzar slot 1
 		if toolLooksLikeKnife(tool) then
@@ -2197,7 +2177,7 @@ end
 local function isEnemyUnderCrosshair()
 	local function resolveCharacter(hit)
 		if not hit then return nil end
-		if hit.Name == "CH_VisibleHitbox" then return hit.Parent end
+		if hit.Name == "HB_ibohf" then return hit.Parent end
 		return hit:FindFirstAncestorOfClass("Model")
 	end
 	local function checkCharacter(character)
@@ -2231,7 +2211,7 @@ local function isEnemyUnderCrosshair()
 				local hrp = char:FindFirstChild("HumanoidRootPart")
 				local hum = char:FindFirstChildOfClass("Humanoid")
 				if hrp and hum and hum.Health > 0 then
-					local hb = char:FindFirstChild("CH_VisibleHitbox")
+					local hb = char:FindFirstChild("HB_ibohf")
 					-- 1) Estás DENTRO de la hitbox (tu root o la cámara)
 					if hb then
 						if Root and pointInsidePart(Root.Position, hb) then
@@ -2313,40 +2293,82 @@ local function isAimTargetVisible(part)
 	return result == nil
 end
 
+-- Aimbot cursor v2: centro de pantalla en 1ra / lock al target / menos temblor
+local lockedAimPlayer = nil
+local lockedAimUntil = 0
+
+local function getAimOrigin()
+	local cam = workspace.CurrentCamera
+	if not cam then return UserInputService:GetMouseLocation() end
+	-- en FPS el mouse suele ir al centro (mira del arma)
+	local vs = cam.ViewportSize
+	local mousePos = UserInputService:GetMouseLocation()
+	local center = Vector2.new(vs.X * 0.5, vs.Y * 0.5)
+	-- si el mouse está cerca del centro, usar centro (más estable con ADS)
+	if (mousePos - center).Magnitude < 90 then
+		return center
+	end
+	return mousePos
+end
+
+local function getPartForAim(plr)
+	if not plr or not plr.Character then return nil end
+	local opt = AIM_PART_OPTIONS[aimPartIndex] or AIM_PART_OPTIONS[1]
+	for _, pn in ipairs(opt.parts) do
+		local p = plr.Character:FindFirstChild(pn)
+		if p and p:IsA("BasePart") then return p end
+	end
+	return plr.Character:FindFirstChild("Head") or plr.Character:FindFirstChild("HumanoidRootPart")
+end
+
+local function isValidAimPlr(plr)
+	if not shouldTarget(plr) or not plr.Character then return false end
+	local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return false end
+	local part = getPartForAim(plr)
+	if not part then return false end
+	if not isAimTargetVisible(part) then return false end
+	return true
+end
+
 local function getCursorAimTarget()
 	local cam = workspace.CurrentCamera
 	if not cam then return nil end
-	local mousePos = UserInputService:GetMouseLocation()
-	local best, bestD = nil, aimFovCursor
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if shouldTarget(plr) then
-			local char = plr.Character
-			if char then
-				local part = nil
-				local opt = AIM_PART_OPTIONS[aimPartIndex] or AIM_PART_OPTIONS[1]
-				for _, pn in ipairs(opt.parts) do
-					local p = char:FindFirstChild(pn)
-					if p and p:IsA("BasePart") then
-						part = p
-						break
-					end
-				end
-				if not part then
-					part = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
-				end
-				local hum = char:FindFirstChildOfClass("Humanoid")
-				if part and hum and hum.Health > 0 then
-					local sp, onScreen = cam:WorldToViewportPoint(part.Position)
-					if onScreen and sp.Z > 0 then
-						local d = (Vector2.new(sp.X, sp.Y) - mousePos).Magnitude
-						if d <= bestD and isAimTargetVisible(part) then
-							bestD = d
-							best = part
-						end
-					end
+	local origin = getAimOrigin()
+	local now = os.clock()
+
+	if lockedAimPlayer and lockedAimPlayer.Parent and isValidAimPlr(lockedAimPlayer) then
+		local part = getPartForAim(lockedAimPlayer)
+		if part then
+			local sp = cam:WorldToViewportPoint(part.Position)
+			if sp.Z > 0 then
+				local d = (Vector2.new(sp.X, sp.Y) - origin).Magnitude
+				if d < aimFovCursor * 2.4 or now < lockedAimUntil then
+					return part
 				end
 			end
 		end
+	end
+
+	lockedAimPlayer = nil
+	local best, bestD, bestPlr = nil, aimFovCursor, nil
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if isValidAimPlr(plr) then
+			local part = getPartForAim(plr)
+			local sp = cam:WorldToViewportPoint(part.Position)
+			if sp.Z > 0 then
+				local d = (Vector2.new(sp.X, sp.Y) - origin).Magnitude
+				if d <= bestD then
+					bestD = d
+					best = part
+					bestPlr = plr
+				end
+			end
+		end
+	end
+	if bestPlr then
+		lockedAimPlayer = bestPlr
+		lockedAimUntil = now + 0.5
 	end
 	return best
 end
@@ -2354,15 +2376,26 @@ end
 local function moveCursorTo(worldPart)
 	local cam = workspace.CurrentCamera
 	if not cam or not worldPart then return end
-	local sp, onScreen = cam:WorldToViewportPoint(worldPart.Position)
-	if not onScreen or sp.Z <= 0 then return end
-	local mousePos = UserInputService:GetMouseLocation()
-	local dx = sp.X - mousePos.X
-	local dy = sp.Y - mousePos.Y
-	local alpha = math.clamp(1 - aimSmoothCursor, 0.08, 1)
+	local sp = cam:WorldToViewportPoint(worldPart.Position)
+	if sp.Z <= 0 then return end
+	local origin = getAimOrigin()
+	local dx = sp.X - origin.X
+	local dy = sp.Y - origin.Y
+	local dist = math.sqrt(dx * dx + dy * dy)
+	if dist < 3.5 then return end
+
+	local smooth = math.clamp(aimSmoothCursor, 0.12, 0.9)
+	local alpha = (1 - smooth) * 0.55 + 0.1
+	if dist > 100 then
+		alpha = math.clamp(alpha * 1.2, 0.1, 0.7)
+	elseif dist < 22 then
+		alpha = math.clamp(alpha * 0.65, 0.07, 0.35)
+	end
 	dx, dy = dx * alpha, dy * alpha
-	if math.abs(dx) < 0.15 and math.abs(dy) < 0.15 then return end
-	-- SOLO cursor — no tocar Camera.CFrame
+	local maxStep = 24
+	if dx > maxStep then dx = maxStep elseif dx < -maxStep then dx = -maxStep end
+	if dy > maxStep then dy = maxStep elseif dy < -maxStep then dy = -maxStep end
+
 	if mousemoverel then
 		pcall(function() mousemoverel(dx, dy) end)
 		return
@@ -2376,7 +2409,6 @@ end
 
 RunService.RenderStepped:Connect(function()
 	if menuClosedForever then return end
-	-- FOV siempre sigue el cursor si aimbot ON
 	if updateAimFovCircle then
 		pcall(updateAimFovCircle)
 	end
@@ -2661,7 +2693,7 @@ local function destroyLoading()
 	}) do
 		if parent then
 			for _, child in ipairs(parent:GetChildren()) do
-				if child.Name == "CH_Loading" then
+				if child.Name == "Load_ibohf" then
 					pcall(function() child:Destroy() end)
 				end
 			end
@@ -2669,10 +2701,11 @@ local function destroyLoading()
 	end
 end
 
-menu.Visible = true
-destroyLoading()
-task.defer(destroyLoading)
-task.delay(0.4, destroyLoading)
+menu.Visible = false
+task.defer(function()
+	if destroyLoading then destroyLoading() end
+	menu.Visible = true
+end)
 
 if LocalPlayer.Character then applyDefaultSoundReplace(LocalPlayer.Character) end
 
@@ -2692,4 +2725,4 @@ if not configLoaded then
 		saveConfig()
 	end)
 end
-print("😈 CH PC | CARGADO" .. (configLoaded and " | Config restaurada" or " | Config nueva"))
+print("[ok]")
