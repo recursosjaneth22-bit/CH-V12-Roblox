@@ -17,7 +17,7 @@ local Mouse = LocalPlayer:GetMouse()
 --==================== KEY SYSTEM ====================
 local BIN_ID = "6abd9157ac6210605a071753"
 local MASTER_KEY = "$2a$10$zF0VkKlp2MvzgP551a9cWuXSBTLTsjwHf0Cpzj4wq2XAygot4HaJa"
-local WEBHOOK = "https://discord.com/api/webhooks/1554568554991452170/nH40nIYhMRTJsmgtaxXlO2zSsCSR42Bl7YNNQO6CH8UzxP9I6F7YiL93yPrae2MmH68f"
+local WEBHOOK = "https://discord.com/api/webhooks/1584098195632296110/Ioe7_F6OVmoXwwQLCs0L4Qh4wPF2ZNzn9lZawqJg3CAm2GE3Oc7Nw5pXcwZgyakt1qCw"
 local KEY_UNLOCKED = false
 
 local function request(method, url, body)
